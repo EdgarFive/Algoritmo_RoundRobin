@@ -1,0 +1,96 @@
+Basado en el espacio libre que tienes en el formulario, podrías agregar algunos elementos visuales interesantes y útiles para la simulación de Round Robin:
+
+1. Un área de visualización del proceso actual:
+   - Un GroupBox con el título "Proceso en Ejecución"
+   - Un indicador visual (puede ser un Panel con color)
+   - Labels mostrando el proceso actual y quantum restante
+
+2. Una representación gráfica de la línea de tiempo (Gantt Chart):
+   - Un Panel horizontal que muestre la secuencia de ejecución
+   - Diferentes colores para cada proceso
+   - Una leyenda para los colores
+
+3. Estadísticas adicionales en un GroupBox:
+   - Quantum establecido
+   - Número total de procesos
+   - Tiempo total de ejecución
+   - Eficiencia del procesador
+
+4. Una visualización de la cola de procesos:
+   - Un ListBox mostrando los procesos en espera
+   - Indicador de prioridades o estado
+
+¿Cuál de estas opciones te interesa implementar? Podría mostrarte el código específico para cualquiera de ellas.
+
+
+
+
+CLASE DE ROUNDROBINCONTROLLER.CS
+
+namespace RRSimWinForms.Modelo
+{
+    public class RoundRobinController
+    {
+        private List<RobinModel> procesos;
+        private int quantum;
+
+        public RoundRobinController(int quantum = 4)
+        {
+            this.quantum = quantum;
+            procesos = new List<RobinModel>();
+        }
+
+        public void AgregarProceso(string nombre, int rafaga, int tiempoLlegada)
+        {
+            procesos.Add(new RobinModel(nombre, rafaga, tiempoLlegada));
+        }
+
+        public List<RobinModel> EjecutarRoundRobin()
+        {
+            int tiempoActual = 0;
+            List<RobinModel> procesosOrdenados = procesos.OrderBy(p => p.TiempoLlegada).ToList();
+            Queue<RobinModel> cola = new Queue<RobinModel>();
+
+            while (procesosOrdenados.Any() || cola.Any())
+            {
+                // Agregar procesos que han llegado a la cola
+                while (procesosOrdenados.Any() && procesosOrdenados[0].TiempoLlegada <= tiempoActual)
+                {
+                    cola.Enqueue(procesosOrdenados[0]);
+                    procesosOrdenados.RemoveAt(0);
+                }
+
+                if (cola.Any())
+                {
+                    var procesoActual = cola.Dequeue();
+                    int tiempoEjecucion = Math.Min(quantum, procesoActual.RafagaRestante);
+                    procesoActual.RafagaRestante -= tiempoEjecucion;
+                    tiempoActual += tiempoEjecucion;
+
+                    if (procesoActual.RafagaRestante > 0)
+                    {
+                        cola.Enqueue(procesoActual);
+                    }
+                    else
+                    {
+                        procesoActual.TiempoRetorno = tiempoActual - procesoActual.TiempoLlegada;
+                        procesoActual.TiempoEspera = procesoActual.TiempoRetorno - procesoActual.Rafaga;
+                    }
+                }
+                else
+                {
+                    tiempoActual++;
+                }
+            }
+
+            return procesos;
+        }
+
+        public (double promedioRetorno, double promedioEspera) CalcularPromedios()
+        {
+            double promedioRetorno = procesos.Average(p => p.TiempoRetorno);
+            double promedioEspera = procesos.Average(p => p.TiempoEspera);
+            return (promedioRetorno, promedioEspera);
+        }
+    }
+}
